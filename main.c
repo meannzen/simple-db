@@ -30,7 +30,7 @@ InputBuffer * new_input_buffer() {
    input_buffer->buffer = NULL;
    input_buffer->buffer_length = 0;
    input_buffer->input_length = 0;
-   
+
    return input_buffer;
 }
 
@@ -106,8 +106,8 @@ const uint32_t ROWS_PER_PAGE = PAGE_SIZE / ROW_SIZE;
 const uint32_t TABLE_MAX_ROWS = ROWS_PER_PAGE * TABLE_MAX_PAGES;
 
 typedef struct {
-   int file_discriptor;
-   uint32_t file_lenght;
+   int file_descriptor;
+   uint32_t file_length;
    void * pages[TABLE_MAX_PAGES];
 } Pager ;
 
@@ -127,7 +127,7 @@ void pager_flush(Pager* pager, uint32_t page_num, uint32_t size) {
       exit(EXIT_FAILURE);
    }
 
-  off_t offset = lseek(pager->file_discriptor, page_num * PAGE_SIZE, SEEK_SET);
+  off_t offset = lseek(pager->file_descriptor, page_num * PAGE_SIZE, SEEK_SET);
 
   if (offset == -1) {
     printf("Error seeking: %d\n", errno);
@@ -135,7 +135,7 @@ void pager_flush(Pager* pager, uint32_t page_num, uint32_t size) {
   }
 
   ssize_t bytes_written =
-      write(pager->file_discriptor, pager->pages[page_num], size);
+      write(pager->file_descriptor, pager->pages[page_num], size);
 
   if (bytes_written == -1) {
     printf("Error writing: %d\n", errno);
@@ -146,7 +146,7 @@ void pager_flush(Pager* pager, uint32_t page_num, uint32_t size) {
 void db_close(Table * table) {
   Pager* pager = table->pager;
    uint32_t num_full_pages = table->num_rows / ROWS_PER_PAGE;
-   
+
    for(uint32_t i = 0; i < num_full_pages; i++) {
       if(pager->pages[i]== NULL) {
          continue;
@@ -165,7 +165,7 @@ void db_close(Table * table) {
       }
    }
 
-   int result = close(pager->file_discriptor);
+   int result = close(pager->file_descriptor);
    if(result == -1) {
       printf("Error closing db file.\n");
       exit(EXIT_FAILURE);
@@ -185,7 +185,7 @@ void db_close(Table * table) {
 
 MetaCommandResult do_meta_command(InputBuffer * input_buffer, Table* table) {
    if(strcmp(input_buffer->buffer, ".exit") == 0){
-     db_close(table); 
+     db_close(table);
      exit(EXIT_SUCCESS);
    } else {
       return META_COMMAND_UNRECOGNIZED_COMMAND;
@@ -198,7 +198,7 @@ PrepareResult prepare_insert(InputBuffer *input_buffer, Statement* statement) {
    char* id_string = strtok(NULL, " ");
    char* username = strtok(NULL, " ");
    char* email = strtok(NULL, " ");
-   
+
    if(id_string == NULL || username == NULL || email == NULL) {
       return PREPARE_SYNTAX_ERROR;
    }
@@ -251,22 +251,22 @@ void* get_page(Pager* pager, uint32_t page_num) {
 
    if(pager->pages[page_num] == NULL) {
       void* page = malloc(PAGE_SIZE);
-      uint32_t num_pages = pager->file_lenght / PAGE_SIZE;
+      uint32_t num_pages = pager->file_length / PAGE_SIZE;
 
-      if(pager->file_lenght % PAGE_SIZE) {
+      if(pager->file_length % PAGE_SIZE) {
          num_pages+=1;
       }
 
       if(page_num <= num_pages) {
-         lseek(pager->file_discriptor,page_num * PAGE_SIZE, SEEK_SET);
-         ssize_t bytes_read = read(pager->file_discriptor, page, PAGE_SIZE);
+         lseek(pager->file_descriptor,page_num * PAGE_SIZE, SEEK_SET);
+         ssize_t bytes_read = read(pager->file_descriptor, page, PAGE_SIZE);
 
          if(bytes_read == -1) {
             printf("Error reading file : %d\n", errno);
             exit(EXIT_FAILURE);
          }
       }
- 
+
       pager->pages[page_num] = page;
    }
 
@@ -275,7 +275,7 @@ void* get_page(Pager* pager, uint32_t page_num) {
 
 void *row_slot(Table * table, uint32_t row_num) {
    uint32_t page_num = row_num / ROWS_PER_PAGE;
-   void * page = get_page(table->pager, page_num); 
+   void * page = get_page(table->pager, page_num);
 
    uint32_t row_offset = row_num % ROWS_PER_PAGE;
    uint32_t byte_offset = row_offset * ROW_SIZE;
@@ -333,8 +333,8 @@ Pager* pager_open(const char* filename) {
    }
    off_t file_length = lseek(fd, 0, SEEK_END);
    Pager* pager = malloc(sizeof(Pager));
-   pager->file_discriptor = fd;
-   pager->file_lenght = file_length;
+   pager->file_descriptor = fd;
+   pager->file_length = file_length;
 
    for(uint32_t i = 0 ; i < TABLE_MAX_PAGES; i++) {
       pager->pages[i] = NULL;
@@ -345,7 +345,7 @@ Pager* pager_open(const char* filename) {
 
 Table* open_db(const char * filename) {
    Pager* pager = pager_open(filename);
-   uint32_t num_rows = pager->file_lenght / ROW_SIZE;
+   uint32_t num_rows = pager->file_length / ROW_SIZE;
    Table* table = malloc(sizeof(Table));
    table->num_rows = num_rows;
    table->pager = pager;
@@ -406,5 +406,3 @@ int main(int argc, char *argv[]) {
    }
    return 0;
 }
-
-
